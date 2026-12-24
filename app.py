@@ -1,10 +1,23 @@
 import streamlit as st
+if "acceso" not in st.session_state:
+    st.session_state.acceso = False
+
+if not st.session_state.acceso:
+    st.title("🔒 Acceso Privado")
+    pin = st.text_input("Ingresa el PIN:", type="password")
+    if st.button("Entrar"):
+        if pin == st.secrets["APP_PIN"]:
+            st.session_state.acceso = True
+            st.rerun()
+        else:
+            st.error("❌ PIN incorrecto")
+    st.stop()
 import pandas as pd
 from supabase import create_client
 SUPABASE_URL = "https://auusvdssmufwegkvxbzy.supabase.co"
 SUPABASE_KEY = "sb_publishable_czddpYhZYG9gqBK4ho4NHw_Y9AJG91G"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-st.title("🛒 Mi Bodega - Prueba de Conexión")
+st.title("🛒 Mi Bodega")
 st.subheader("💰 Mi Plata Real")
 
 v_res = supabase.table("ventas").select("tipo_venta, total").execute().data
