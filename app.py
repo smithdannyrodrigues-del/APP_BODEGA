@@ -1,0 +1,211 @@
+import streamlit as st
+import pandas as pd
+from supabase import create_client
+SUPABASE_URL = "https://auusvdssmufwegkvxbzy.supabase.co"
+SUPABASE_KEY = "sb_publishable_czddpYhZYG9gqBK4ho4NHw_Y9AJG91G"
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+st.title("🛒 Mi Bodega - Prueba de Conexión")
+st.subheader("💰 Mi Plata Real")
+
+v_res = supabase.table("ventas").select("tipo_venta, total").execute().data
+a_res = supabase.table("abonos").select("monto").execute().data
+
+contado = sum(v["total"] for v in v_res if v["tipo_venta"] == "Contado")
+fiado = sum(v["total"] for v in v_res if v["tipo_venta"] == "Fiado")
+abonado = sum(a["monto"] for a in a_res)
+
+c1, c2, c3 = st.columns(3)
+c1.metric("💵 Plata que entró", f"S/ {contado + abonado:.2f}")
+c2.metric("📒 Fiados en la calle", f"S/ {max(0, fiado - abonado):.2f}")
+c3.metric("📈 Total vendido", f"S/ {contado + fiado:.2f}")
+st.divider()
+tab_vender, tab_fiados, tab_inv, tab_otros = st.tabs(["🛒 Vender", "📒 Fiados", "📦 Inventario", "🏠 Retiros y Mermas"])
+respuesta = supabase.table("productos").select("*").execute()
+df_productos = pd.DataFrame(respuesta.data)
+with tab_inv:
+    st.subheader("Lista de Productos")
+    st.dataframe(df_productos)
+
+st.divider()
+with tab_vender:
+    st.subheader("➕ Registrar Venta por Producto")
+
+    res_clientes = supabase.table("clientes").select("id, alias").execute()
+    opciones_clientes = {"Ninguno (Contado)": None}
+    for c in res_clientes.data:
+        opciones_clientes[c["alias"]] = c["id"]
+
+    opciones_productos = {}
+    for p in respuesta.data:
+        etiqueta = f"{p['nombre']} (S/ {p['precio_venta']})"
+        opciones_productos[etiqueta] = p
+
+    with st.form("form_venta"):
+        producto_elegido = st.selectbox("Producto", list(opciones_productos.keys()))
+        cantidad = st.number_input("Cantidad (unidades o kg)", min_value=0.1, value=1.0, step=1.0)
+        monto_directo = st.number_input("O monto directo en S/ (dejar en 0 si usas cantidad)", min_value=0.0, value=0.0, step=0.50)
+        tipo_venta = st.selectbox("Tipo de venta", ["Contado", "Fiado"])
+        cliente_elegido = st.selectbox("Cliente (obligatorio si es Fiado)", list(opciones_clientes.keys()))
+        metodo_pago = st.selectbox("Método de pago", ["Efectivo", "Yape", "Plin", "Pendiente"])
+        boton_guardar = st.form_submit_button("Guardar Venta")
+    if boton_guardar:
+        cliente_id = opciones_clientes[cliente_elegido]
+
+        if tipo_venta == "Fiado" and cliente_id is None:
+            st.warning("⚠️ Para una venta Fiado debes elegir un cliente.")
+        else:
+            prod = opciones_productos[producto_elegido]
+            precio_unitario = float(prod["precio_venta"])
+
+            if monto_directo > 0:
+                total = monto_directo
+                cantidad_final = round(monto_directo / precio_unitario, 3)
+            else:
+                total = precio_unitario * cantidad
+                cantidad_final = cantidad
+
+            pagado = True if tipo_venta == "Contado" else False
+
+            res_venta = supabase.table("ventas").insert({
+                "cliente_id": cliente_id,
+                "tipo_venta": tipo_venta,
+                "metodo_pago": metodo_pago,
+                "pagado": pagado,
+                "total": total
+            }).execute()
+
+            venta_id = res_venta.data[0]["id"]
+
+            supabase.table("detalle_ventas").insert({
+                "venta_id": venta_id,
+                "producto_id": prod["id"],
+                "cantidad": cantidad_final,
+                "precio_unitario": precio_unitario,
+                "subtotal": total
+            }).execute()
+
+            st.success(f"¡Venta #{venta_id} guardada! Cantidad: {cantidad_final} | Total: S/ {total:.2f}")
+            st.divider()
+with tab_fiados:
+    st.subheader("📋 Deudores (Fiados Pendientes)")
+
+    fiados_res = supabase.table("ventas").select("cliente_id, total, clientes(alias)").eq("tipo_venta", "Fiado").execute()
+    abonos_res = supabase.table("abonos").select("cliente_id, monto").execute()
+
+    df_fiados = pd.DataFrame([{"cliente_id": f["cliente_id"], "Cliente": f["clientes"]["alias"], "Fiado": f["total"]} for f in fiados_res.data])
+
+    if not df_fiados.empty:
+        deudas = df_fiados.groupby(["cliente_id", "Cliente"], as_index=False)["Fiado"].sum()
+        df_abonos = pd.DataFrame(abonos_res.data)
+        
+        if not df_abonos.empty:
+            pagos = df_abonos.groupby("cliente_id", as_index=False)["monto"].sum()
+            deudas = deudas.merge(pagos, on="cliente_id", how="left").fillna(0)
+            deudas["Deuda (S/)"] = deudas["Fiado"] - deudas["monto"]
+        else:
+            deudas["Deuda (S/)"] = deudas["Fiado"]
+            
+        deudas_activas = deudas[deudas["Deuda (S/)"] > 0][["Cliente", "Deuda (S/)"]]
+        st.dataframe(deudas_activas, use_container_width=True, hide_index=True)
+    else:
+        st.info("🎉 No hay deudas pendientes.")
+
+        st.subheader("💵 Registrar Abono (Pago de Fiado)")
+
+    clientes_res = supabase.table("clientes").select("id, alias").execute()
+    mapa_clientes = {c["alias"]: c["id"] for c in clientes_res.data}
+
+    with st.form("form_cobrar"):
+        cliente_pagar = st.selectbox("¿Quién viene a pagar?", list(mapa_clientes.keys()))
+        monto_abono = st.number_input("¿Cuánto deja a cuenta? (S/)", min_value=0.10, step=0.50, format="%.2f")
+        metodo_cobro = st.selectbox("¿Cómo paga?", ["Efectivo", "Yape", "Plin"])
+        btn_cobrar = st.form_submit_button("Registrar Abono")
+
+    if btn_cobrar:
+        supabase.table("abonos").insert({
+            "cliente_id": mapa_clientes[cliente_pagar],
+            "monto": monto_abono,
+            "metodo_pago": metodo_cobro
+        }).execute()
+        st.success(f"✅ Abono de S/ {monto_abono:.2f} registrado para {cliente_pagar}")
+        st.rerun()
+
+    with st.expander("📜 Ver Estado de Cuenta (Historial)"):
+        cliente_ver = st.selectbox("Elegir cliente:", list(mapa_clientes.keys()), key="ver_historial")
+        id_ver = mapa_clientes[cliente_ver]
+
+        # 1. Qué llevó fiado
+        res_f = supabase.table("ventas").select("fecha, detalle_ventas(cantidad, subtotal, productos(nombre))").eq("cliente_id", id_ver).eq("tipo_venta", "Fiado").order("fecha", desc=True).execute()
+        filas_f = [
+            {"Fecha": v["fecha"][:10], "Producto": d["productos"]["nombre"], "Cant.": d["cantidad"], "S/": d["subtotal"]}
+            for v in res_f.data for d in v["detalle_ventas"]
+        ]
+        st.write("**🛒 Qué llevó (Fiados):**")
+        if filas_f:
+            st.dataframe(pd.DataFrame(filas_f), use_container_width=True, hide_index=True)
+        else:
+            st.info("Sin fiados.")
+
+        # 2. Qué pagó
+        res_a = supabase.table("abonos").select("fecha, monto, metodo_pago").eq("cliente_id", id_ver).order("fecha", desc=True).execute()
+        filas_a = [{"Fecha": a["fecha"][:10], "Abonó (S/)": a["monto"], "Método": a["metodo_pago"]} for a in res_a.data]
+        st.write("**💵 Qué pagó (Abonos):**")
+        if filas_a:
+            st.dataframe(pd.DataFrame(filas_a), use_container_width=True, hide_index=True)
+        else:
+            st.info("Sin abonos.")
+    st.divider()
+with tab_otros:
+    st.subheader("⚠️ Registrar Pérdida / Merma")
+
+    with st.form("form_perdida"):
+        prod_perdida = st.selectbox("Producto perdido:", list(opciones_productos.keys()))
+        cant_perdida = st.number_input("Cantidad perdida:", min_value=0.1, value=1.0, step=0.5)
+        causa_perdida = st.selectbox("Causa:", ["Roedor", "Rotura", "Vencimiento", "Otro"])
+        nota_perdida = st.text_input("Nota (opcional):")
+        btn_perdida = st.form_submit_button("Guardar Pérdida")
+
+    if btn_perdida:
+        supabase.table("perdida").insert({
+            "producto_id": opciones_productos[prod_perdida]["id"],
+            "cantidad": cant_perdida,
+            "causa": causa_perdida,
+            "nota": nota_perdida
+        }).execute()
+        st.success("✅ Pérdida registrada correctamente.")
+        st.rerun()   
+
+    p_res = supabase.table("perdida").select("fecha, cantidad, causa, nota, productos(nombre)").order("fecha", desc=True).execute().data
+    if p_res:
+        df_p = pd.DataFrame([{"Fecha": x["fecha"][:10], "Producto": x["productos"]["nombre"], "Cant.": x["cantidad"], "Causa": x["causa"], "Nota": x["nota"]} for x in p_res])
+        st.dataframe(df_p, use_container_width=True, hide_index=True)  
+    st.divider()
+    st.subheader("🏠 Registrar Retiro (Casa / Dueña)")
+
+    with st.form("form_retiro"):
+        tipo_retiro = st.selectbox("¿Qué retira?", ["Dinero", "Mercaderia"])
+        monto_retiro = st.number_input("Monto en S/ (si es Dinero):", min_value=0.0, step=1.0)
+        prod_retiro = st.selectbox("Producto (si es Producto):", list(opciones_productos.keys()))
+        cant_retiro = st.number_input("Cantidad (si es Producto):", min_value=0.0, value=1.0, step=0.5)
+        nota_retiro = st.text_input("Nota (ej. Almuerzo de la casa):")
+        btn_retiro = st.form_submit_button("Guardar Retiro")
+
+    if btn_retiro:
+        datos = {
+            "tipo": tipo_retiro,
+            "producto_id": None if tipo_retiro == "Dinero" else opciones_productos[prod_retiro]["id"],
+            "cantidad": None if tipo_retiro == "Dinero" else cant_retiro,
+            "monto": monto_retiro if tipo_retiro == "Dinero" else (cant_retiro * opciones_productos[prod_retiro]["precio_venta"]),
+            "nota": nota_retiro
+        }
+        supabase.table("retiros").insert(datos).execute()
+        st.rerun()
+
+    r_res = supabase.table("retiros").select("fecha, tipo, monto, cantidad, nota, productos(nombre)").order("fecha", desc=True).execute().data
+    if r_res:
+        df_r = pd.DataFrame([{
+            "Fecha": x["fecha"][:10], "Tipo": x["tipo"],
+            "Detalle": f"S/ {x['monto']}" if x["tipo"] == "Dinero" else f"{x['cantidad']}x {x['productos']['nombre'] if x['productos'] else ''}",
+            "Nota": x["nota"]
+        } for x in r_res])
+        st.dataframe(df_r, use_container_width=True, hide_index=True)     
