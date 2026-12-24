@@ -17,30 +17,88 @@ from supabase import create_client
 SUPABASE_URL = "https://auusvdssmufwegkvxbzy.supabase.co"
 SUPABASE_KEY = "sb_publishable_czddpYhZYG9gqBK4ho4NHw_Y9AJG91G"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+if "pagina" not in st.session_state:
+    st.session_state.pagina = "inicio"
+
+def ir_a(destino):
+    st.session_state.pagina = destino
+
+st.markdown("""
+<style>
+div[class*="st-key-btn_"] button {
+    min-height: 110px;
+    border-radius: 16px;
+    border: none;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    transition: transform 0.1s ease;
+}
+div[class*="st-key-btn_"] button p {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: #FFFFFF !important;
+}
+.st-key-btn_vender button { background-color: #52B788 !important; }
+.st-key-btn_fiados button { background-color: #E09F3E !important; }
+.st-key-btn_inv button { background-color: #5B8FB9 !important; }
+.st-key-btn_otros button { background-color: #E07A5F !important; }
+.st-key-btn_cuentas button { background-color: #8367C7 !important; }
+.st-key-btn_ia button { background-color: #334155 !important; }
+
+.st-key-btn_volver button {
+    min-height: 55px;
+    border-radius: 12px;
+    background-color: #E2E8F0 !important;
+    border: 1px solid #CBD5E1 !important;
+}
+.st-key-btn_volver button p {
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    color: #1E293B !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+
 st.title("🛒 Mi Bodega")
-st.subheader("💰 Mi Plata Real")
+if st.session_state.pagina == "cuentas":
 
-v_res = supabase.table("ventas").select("tipo_venta, total").execute().data
-a_res = supabase.table("abonos").select("monto").execute().data
+    v_res = supabase.table("ventas").select("tipo_venta, total").execute().data
+    a_res = supabase.table("abonos").select("monto").execute().data
 
-contado = sum(v["total"] for v in v_res if v["tipo_venta"] == "Contado")
-fiado = sum(v["total"] for v in v_res if v["tipo_venta"] == "Fiado")
-abonado = sum(a["monto"] for a in a_res)
+    contado = sum(v["total"] for v in v_res if v["tipo_venta"] == "Contado")
+    fiado = sum(v["total"] for v in v_res if v["tipo_venta"] == "Fiado")
+    abonado = sum(a["monto"] for a in a_res)
 
-c1, c2, c3 = st.columns(3)
-c1.metric("💵 Plata que entró", f"S/ {contado + abonado:.2f}")
-c2.metric("📒 Fiados en la calle", f"S/ {max(0, fiado - abonado):.2f}")
-c3.metric("📈 Total vendido", f"S/ {contado + fiado:.2f}")
-st.divider()
-tab_vender, tab_fiados, tab_inv, tab_otros = st.tabs(["🛒 Vender", "📒 Fiados", "📦 Inventario", "🏠 Retiros y Mermas"])
+    c1, c2, c3 = st.columns(3)
+    c1.metric("💵 Plata que entró", f"S/ {contado + abonado:.2f}")
+    c2.metric("📒 Fiados en la calle", f"S/ {max(0, fiado - abonado):.2f}")
+    c3.metric("📈 Total vendido", f"S/ {contado + fiado:.2f}")
+    st.divider()
+if st.session_state.pagina == "inicio":
+    st.title("🛒 Mi Bodega")
+    st.write("Toca una opción para empezar:")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.button("🛒 Vender", key="btn_vender", use_container_width=True, on_click=ir_a, args=("vender",))
+        st.button("📦 Inventario", key="btn_inv", use_container_width=True, on_click=ir_a, args=("inv",))
+        st.button("📊 Ver mis cuentas", key="btn_cuentas", use_container_width=True, on_click=ir_a, args=("cuentas",))
+    with c2:
+        st.button("📒 Fiados", key="btn_fiados", use_container_width=True, on_click=ir_a, args=("fiados",))
+        st.button("🏠 Retiros y Mermas", key="btn_otros", use_container_width=True, on_click=ir_a, args=("otros",))
+        st.button("🤖 IA", key="btn_ia", use_container_width=True, on_click=ir_a, args=("ia",))
+else:
+    st.button("⬅️ Volver al inicio", key="btn_volver", use_container_width=True, on_click=ir_a, args=("inicio",))
+    st.divider()
 respuesta = supabase.table("productos").select("*").execute()
 df_productos = pd.DataFrame(respuesta.data)
-with tab_inv:
+if st.session_state.pagina == "inv":
     st.subheader("Lista de Productos")
     st.dataframe(df_productos)
 
 st.divider()
-with tab_vender:
+if st.session_state.pagina == "vender":
     st.subheader("➕ Registrar Venta por Producto")
 
     res_clientes = supabase.table("clientes").select("id, alias").execute()
@@ -99,7 +157,7 @@ with tab_vender:
 
             st.success(f"¡Venta #{venta_id} guardada! Cantidad: {cantidad_final} | Total: S/ {total:.2f}")
             st.divider()
-with tab_fiados:
+elif st.session_state.pagina == "fiados":
     st.subheader("📋 Deudores (Fiados Pendientes)")
 
     fiados_res = supabase.table("ventas").select("cliente_id, total, clientes(alias)").eq("tipo_venta", "Fiado").execute()
@@ -168,7 +226,7 @@ with tab_fiados:
         else:
             st.info("Sin abonos.")
     st.divider()
-with tab_otros:
+elif st.session_state.pagina == "otros":
     st.subheader("⚠️ Registrar Pérdida / Merma")
 
     with st.form("form_perdida"):
@@ -221,4 +279,7 @@ with tab_otros:
             "Detalle": f"S/ {x['monto']}" if x["tipo"] == "Dinero" else f"{x['cantidad']}x {x['productos']['nombre'] if x['productos'] else ''}",
             "Nota": x["nota"]
         } for x in r_res])
-        st.dataframe(df_r, use_container_width=True, hide_index=True)     
+        st.dataframe(df_r, use_container_width=True, hide_index=True)  
+elif st.session_state.pagina == "ia":
+    st.subheader("🤖 Escáner con IA")
+    st.info("Próximamente: Escáner con IA")   
