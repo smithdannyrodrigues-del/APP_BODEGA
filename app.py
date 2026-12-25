@@ -152,7 +152,13 @@ if st.session_state.pagina == "vender":
     if boton_guardar:
         cliente_id = opciones_clientes[cliente_elegido]
 
-        if tipo_venta == "Fiado" and cliente_id is None:
+        etiqueta_cliente = "Cliente (obligatorio):" if tipo_venta == "Fiado" else "Cliente (opcional):"
+        cliente_elegido = st.selectbox(etiqueta_cliente, list(opciones_clientes.keys()))
+
+        if tipo_venta == "Fiado":
+            metodo_pago = "Pendiente"
+        else:
+            metodo_pago = st.selectbox("Método de pago:", ["Efectivo", "Yape", "Plin"])
             st.warning("⚠️ Para una venta Fiado debes elegir un cliente.")
         else:
             prod = opciones_productos[producto_elegido]
