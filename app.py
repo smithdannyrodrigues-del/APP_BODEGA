@@ -139,7 +139,6 @@ if st.session_state.pagina == "vender":
     modo_venta = st.radio("¿Cómo va a cobrar?", ["📦 Por unidad (1, 2, 3...)", "💵 Por plata / Al peso (S/)"], horizontal=True)
     with st.form("form_venta"):
         producto_elegido = st.selectbox("Producto", list(opciones_productos.keys()))
-        producto_elegido = st.selectbox("Producto", list(opciones_productos.keys()))
         if "Por unidad" in modo_venta:
             cantidad = st.number_input("¿Cuántas unidades lleva? (ej. 1 detergente):", min_value=1, value=1, step=1)
             monto_directo = 0.0
