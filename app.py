@@ -137,6 +137,8 @@ if st.session_state.pagina == "vender":
         etiqueta = f"{p['nombre']} (S/ {p['precio_venta']})"
         opciones_productos[etiqueta] = p
     modo_venta = st.radio("¿Cómo va a cobrar?", ["📦 Por unidad (1, 2, 3...)", "💵 Por plata / Al peso (S/)"], horizontal=True)
+    tipo_venta = st.radio("Tipo de venta:", ["Contado", "Fiado"], horizontal=True)
+
     with st.form("form_venta"):
         producto_elegido = st.selectbox("Producto", list(opciones_productos.keys()))
         if "Por unidad" in modo_venta:
@@ -145,12 +147,6 @@ if st.session_state.pagina == "vender":
         else:
             cantidad = 0.0
             monto_directo = st.number_input("¿Cuánto va a cobrar en S/? (ej. 0.20, 0.50, 6.00):", min_value=0.10, value=0.50, step=0.10)
-        tipo_venta = st.selectbox("Tipo de venta", ["Contado", "Fiado"])
-        cliente_elegido = st.selectbox("Cliente (obligatorio si es Fiado)", list(opciones_clientes.keys()))
-        metodo_pago = st.selectbox("Método de pago", ["Efectivo", "Yape", "Plin", "Pendiente"])
-        boton_guardar = st.form_submit_button("Guardar Venta")
-    if boton_guardar:
-        cliente_id = opciones_clientes[cliente_elegido]
 
         etiqueta_cliente = "Cliente (obligatorio):" if tipo_venta == "Fiado" else "Cliente (opcional):"
         cliente_elegido = st.selectbox(etiqueta_cliente, list(opciones_clientes.keys()))
@@ -159,8 +155,14 @@ if st.session_state.pagina == "vender":
             metodo_pago = "Pendiente"
         else:
             metodo_pago = st.selectbox("Método de pago:", ["Efectivo", "Yape", "Plin"])
+
+        boton_guardar = st.form_submit_button("Guardar Venta")
+
+    if boton_guardar:
+        cliente_id = opciones_clientes[cliente_elegido]
+        if tipo_venta == "Fiado" and cliente_id is None:
             st.warning("⚠️ Para una venta Fiado debes elegir un cliente.")
-    else:
+            st.stop()
             prod = opciones_productos[producto_elegido]
             precio_unitario = float(prod["precio_venta"])
 
