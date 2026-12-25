@@ -163,38 +163,38 @@ if st.session_state.pagina == "vender":
         if tipo_venta == "Fiado" and cliente_id is None:
             st.warning("⚠️ Para una venta Fiado debes elegir un cliente.")
             st.stop()
-            prod = opciones_productos[producto_elegido]
-            precio_unitario = float(prod["precio_venta"])
+        prod = opciones_productos[producto_elegido]
+        precio_unitario = float(prod["precio_venta"])
 
-            if monto_directo > 0:
-                total = monto_directo
-                cantidad_final = round(monto_directo / precio_unitario, 3)
-            else:
-                total = precio_unitario * cantidad
-                cantidad_final = cantidad
+        if monto_directo > 0:
+            total = monto_directo
+            cantidad_final = round(monto_directo / precio_unitario, 3)
+        else:
+            total = precio_unitario * cantidad
+            cantidad_final = cantidad
 
-            pagado = True if tipo_venta == "Contado" else False
+        pagado = True if tipo_venta == "Contado" else False
 
-            res_venta = supabase.table("ventas").insert({
-                "cliente_id": cliente_id,
-                "tipo_venta": tipo_venta,
-                "metodo_pago": metodo_pago,
-                "pagado": pagado,
-                "total": total
-            }).execute()
+        res_venta = supabase.table("ventas").insert({
+            "cliente_id": cliente_id,
+            "tipo_venta": tipo_venta,
+            "metodo_pago": metodo_pago,
+            "pagado": pagado,
+            "total": total
+        }).execute()
 
-            venta_id = res_venta.data[0]["id"]
+        venta_id = res_venta.data[0]["id"]
 
-            supabase.table("detalle_ventas").insert({
-                "venta_id": venta_id,
-                "producto_id": prod["id"],
-                "cantidad": cantidad_final,
-                "precio_unitario": precio_unitario,
-                "subtotal": total
-            }).execute()
+        supabase.table("detalle_ventas").insert({
+            "venta_id": venta_id,
+            "producto_id": prod["id"],
+            "cantidad": cantidad_final,
+            "precio_unitario": precio_unitario,
+            "subtotal": total
+        }).execute()
 
-            st.success(f"¡Venta #{venta_id} guardada! Cantidad: {cantidad_final} | Total: S/ {total:.2f}")
-            st.divider()
+        st.success(f"¡Venta #{venta_id} guardada! Cantidad: {cantidad_final} | Total: S/ {total:.2f}")
+        st.divider()
 elif st.session_state.pagina == "fiados":
     st.subheader("📋 Deudores (Fiados Pendientes)")
 
