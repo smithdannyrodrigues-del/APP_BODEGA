@@ -87,13 +87,14 @@ if st.session_state.pagina == "inicio":
         st.button("📊 Ver mis cuentas", key="btn_cuentas", use_container_width=True, on_click=ir_a, args=("cuentas",))
     with c2:
         st.button("📒 Fiados", key="btn_fiados", use_container_width=True, on_click=ir_a, args=("fiados",))
-        st.button("🏠 Retiros y Mermas", key="btn_otros", use_container_width=True, on_click=ir_a, args=("otros",))
+        st.button("🏠 Retiros y Pérdidas", key="btn_otros", use_container_width=True, on_click=ir_a, args=("otros",))
         st.button("🤖 IA", key="btn_ia", use_container_width=True, on_click=ir_a, args=("ia",))
 else:
     st.button("⬅️ Volver al inicio", key="btn_volver", use_container_width=True, on_click=ir_a, args=("inicio",))
     st.divider()
 respuesta = supabase.table("productos").select("*").execute()
 df_productos = pd.DataFrame(respuesta.data)
+opciones_productos = {f"{p['nombre']} (S/ {p['precio_venta']})": p for p in respuesta.data}
 if st.session_state.pagina == "inv":
     st.subheader("Lista de Productos")
     st.dataframe(df_productos)
@@ -228,7 +229,7 @@ elif st.session_state.pagina == "fiados":
             st.info("Sin abonos.")
     st.divider()
 elif st.session_state.pagina == "otros":
-    st.subheader("⚠️ Registrar Pérdida / Merma")
+    st.subheader("⚠️ Registro de Pérdidas")
 
     with st.form("form_perdida"):
         prod_perdida = st.selectbox("Producto perdido:", list(opciones_productos.keys()))
