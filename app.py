@@ -60,7 +60,7 @@ div[class*="st-key-btn_"] button p {
 
 
 
-st.title("🛒 Mi Bodega")
+
 if st.session_state.pagina == "cuentas":
 
     v_res = supabase.table("ventas").select("tipo_venta, total").execute().data
@@ -75,8 +75,9 @@ if st.session_state.pagina == "cuentas":
     c2.metric("📒 Fiados en la calle", f"S/ {max(0, fiado - abonado):.2f}")
     c3.metric("📈 Total vendido", f"S/ {contado + fiado:.2f}")
     st.divider()
+NOMBRE_BODEGA = st.secrets.get("NOMBRE_BODEGA", "Bodega Marda")
 if st.session_state.pagina == "inicio":
-    st.title("🛒 Mi Bodega")
+    st.title(f"🛒 {NOMBRE_BODEGA}")
     st.write("Toca una opción para empezar:")
 
     c1, c2 = st.columns(2)
