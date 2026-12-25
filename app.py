@@ -160,7 +160,7 @@ if st.session_state.pagina == "vender":
         else:
             metodo_pago = st.selectbox("Método de pago:", ["Efectivo", "Yape", "Plin"])
             st.warning("⚠️ Para una venta Fiado debes elegir un cliente.")
-        else:
+    else:
             prod = opciones_productos[producto_elegido]
             precio_unitario = float(prod["precio_venta"])
 
