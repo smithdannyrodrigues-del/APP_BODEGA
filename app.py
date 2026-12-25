@@ -25,15 +25,15 @@ def ir_a(destino):
 
 st.markdown("""
 <style>
+/* 1. Botones grandes del menú 2x3 */
 div[class*="st-key-btn_"] button {
     min-height: 110px;
     border-radius: 16px;
     border: none;
     box-shadow: 0 4px 10px rgba(0,0,0,0.08);
-    transition: transform 0.1s ease;
 }
 div[class*="st-key-btn_"] button p {
-    font-size: 20px !important;
+    font-size: 22px !important;
     font-weight: 700 !important;
     color: #FFFFFF !important;
 }
@@ -44,16 +44,40 @@ div[class*="st-key-btn_"] button p {
 .st-key-btn_cuentas button { background-color: #8367C7 !important; }
 .st-key-btn_ia button { background-color: #334155 !important; }
 
-.st-key-btn_volver button {
-    min-height: 55px;
-    border-radius: 12px;
-    background-color: #E2E8F0 !important;
-    border: 1px solid #CBD5E1 !important;
+/* 2. Botón Volver al inicio (texto oscuro que sí se lee) */
+div.st-key-btn_volver button {
+    min-height: 60px !important;
+    border-radius: 12px !important;
+    background-color: #CBD5E1 !important;
+    border: 2px solid #94A3B8 !important;
 }
-.st-key-btn_volver button p {
-    font-size: 18px !important;
+div.st-key-btn_volver button p {
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    color: #0F172A !important;
+}
+
+/* 3. Formularios grandes para vista cansada (Vender, Fiados, Pérdidas) */
+label p {
+    font-size: 20px !important;
     font-weight: 700 !important;
-    color: #1E293B !important;
+    color: #0F172A !important;
+}
+input, div[data-baseweb="select"] > div {
+    font-size: 20px !important;
+    min-height: 52px !important;
+}
+div[data-testid="stFormSubmitButton"] button {
+    min-height: 62px !important;
+    width: 100% !important;
+    border-radius: 12px !important;
+    background-color: #52B788 !important;
+    border: none !important;
+}
+div[data-testid="stFormSubmitButton"] button p {
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    color: #FFFFFF !important;
 }
 </style>
 """, unsafe_allow_html=True)
