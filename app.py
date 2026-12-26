@@ -99,6 +99,18 @@ if st.session_state.pagina == "cuentas":
     c2.metric("📒 Fiados en la calle", f"S/ {max(0, fiado - abonado):.2f}")
     c3.metric("📈 Total vendido", f"S/ {contado + fiado:.2f}")
     st.divider()
+    st.subheader("🧾 Últimos ingresos (Contado)")
+    ing_res = supabase.table("ventas").select("fecha, total, metodo_pago, clientes(alias)").eq("tipo_venta", "Contado").order("fecha", desc=True).limit(30).execute().data
+    if ing_res:
+        df_ing = pd.DataFrame([{
+            "Fecha": x["fecha"][:10],
+            "Quién pagó": x["clientes"]["alias"] if x.get("clientes") else "Cliente de paso",
+            "Método": x["metodo_pago"],
+            "Monto": f"S/ {x['total']:.2f}"
+        } for x in ing_res])
+        st.dataframe(df_ing, use_container_width=True, hide_index=True)
+    else:
+        st.info("Aún no hay ingresos al contado registrados.")
 NOMBRE_BODEGA = st.secrets.get("NOMBRE_BODEGA", "Bodega Marda")
 if st.session_state.pagina == "inicio":
     st.title(f"🛒 {NOMBRE_BODEGA}")
@@ -116,18 +128,7 @@ if st.session_state.pagina == "inicio":
 else:
     st.button("⬅️ Volver al inicio", key="btn_volver", use_container_width=True, on_click=ir_a, args=("inicio",))
     st.divider()
-    st.subheader("🧾 Últimos ingresos (Contado)")
-    ing_res = supabase.table("ventas").select("fecha, total, metodo_pago, clientes(alias)").eq("tipo_venta", "Contado").order("fecha", desc=True).limit(30).execute().data
-    if ing_res:
-        df_ing = pd.DataFrame([{
-            "Fecha": x["fecha"][:10],
-            "Quién pagó": x["clientes"]["alias"] if x.get("clientes") else "Cliente de paso",
-            "Método": x["metodo_pago"],
-            "Monto": f"S/ {x['total']:.2f}"
-        } for x in ing_res])
-        st.dataframe(df_ing, use_container_width=True, hide_index=True)
-    else:
-        st.info("Aún no hay ingresos al contado registrados.")
+    
 
 
 
