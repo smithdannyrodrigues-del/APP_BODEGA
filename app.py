@@ -126,8 +126,11 @@ if st.session_state.pagina == "inicio":
             nuevo_nom = st.text_input("Nombre de la tienda:", value=NOMBRE_BODEGA)
             if st.button("Guardar nombre", use_container_width=True):
                 if nuevo_nom.strip():
-                    supabase.table("configuracion").upsert({"clave": "nombre_bodega", "valor": nuevo_nom.strip()}).execute()
-                    st.rerun()
+                    try:
+                        supabase.table("configuracion").update({"valor": nuevo_nom.strip()}).eq("clave", "nombre_bodega").execute()
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Detalle del error: {e}")
     st.write("Toca una opción para empezar:")
 
     c1, c2 = st.columns(2)
