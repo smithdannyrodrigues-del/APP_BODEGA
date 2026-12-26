@@ -197,7 +197,17 @@ if st.session_state.pagina == "vender":
         st.divider()
 elif st.session_state.pagina == "fiados":
     st.subheader("📋 Deudores (Fiados Pendientes)")
-
+    with st.expander("➕ Agregar Cliente Nuevo"):
+        with st.form("form_nuevo_cliente", clear_on_submit=True):
+            nuevo_alias = st.text_input("Nombre o apodo del cliente:")
+            btn_cliente = st.form_submit_button("Guardar Cliente")
+        if btn_cliente:
+            if nuevo_alias.strip():
+                supabase.table("clientes").insert({"alias": nuevo_alias.strip()}).execute()
+                st.success(f"✅ Cliente '{nuevo_alias.strip()}' guardado.")
+                st.rerun()
+            else:
+                st.warning("⚠️ Escribe un nombre antes de guardar.") 
     fiados_res = supabase.table("ventas").select("cliente_id, total, clientes(alias)").eq("tipo_venta", "Fiado").execute()
     abonos_res = supabase.table("abonos").select("cliente_id, monto").execute()
 
