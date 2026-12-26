@@ -424,7 +424,11 @@ elif st.session_state.pagina == "ia":
     st.subheader("🤖 Escáner de Cuaderno (IA)")
     st.write("Toma o sube una foto del cuaderno. La IA leerá las ventas y tú solo confirmas.")
 
-    foto = st.file_uploader("📸 Foto del cuaderno:", type=["jpg", "jpeg", "png"])
+    modo_foto = st.radio("¿Cómo quieres subir la foto?", ["📸 Tomar foto", "📁 Subir de galería"], horizontal=True)
+    if "Tomar" in modo_foto:
+        foto = st.camera_input("Apunta al cuaderno y toma la foto:")
+    else:
+        foto = st.file_uploader("Elige la foto de tu galería:", type=["jpg", "jpeg", "png"])
 
     if foto is not None:
         img = Image.open(foto)
@@ -456,7 +460,7 @@ elif st.session_state.pagina == "ia":
                     """
 
                     client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-                    res = client.models.generate_content(model="gemini-2.5-flash", contents=[prompt, img])
+                    res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=[prompt, img])
                     texto = res.text.strip().replace("```json", "").replace("```", "").strip()
                     st.session_state["ventas_ia"] = json.loads(texto)
                 except Exception as e:
@@ -506,4 +510,4 @@ elif st.session_state.pagina == "ia":
 
             st.success(f"🎉 ¡Se guardaron {guardadas} ventas automáticamente!")
             del st.session_state["ventas_ia"]
-            
+
