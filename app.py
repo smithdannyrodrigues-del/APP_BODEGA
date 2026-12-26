@@ -13,6 +13,9 @@ if not st.session_state.acceso:
             st.error("❌ PIN incorrecto")
     st.stop()
 import pandas as pd
+import json
+from PIL import Image
+from google import genai
 from supabase import create_client
 SUPABASE_URL = "https://auusvdssmufwegkvxbzy.supabase.co"
 SUPABASE_KEY = "sb_publishable_czddpYhZYG9gqBK4ho4NHw_Y9AJG91G"
@@ -418,5 +421,89 @@ elif st.session_state.pagina == "otros":
         } for x in r_res])
         st.dataframe(df_r, use_container_width=True, hide_index=True)  
 elif st.session_state.pagina == "ia":
-    st.subheader("🤖 Escáner con IA")
-    st.info("Próximamente: Escáner con IA")   
+    st.subheader("🤖 Escáner de Cuaderno (IA)")
+    st.write("Toma o sube una foto del cuaderno. La IA leerá las ventas y tú solo confirmas.")
+
+    foto = st.file_uploader("📸 Foto del cuaderno:", type=["jpg", "jpeg", "png"])
+
+    if foto is not None:
+        img = Image.open(foto)
+        st.image(img, use_container_width=True)
+
+        if st.button("🔍 Leer cuaderno con IA", use_container_width=True):
+            with st.spinner("Leyendo la letra del cuaderno..."):
+                try:
+                    clientes_ia = supabase.table("clientes").select("id, alias").execute().data
+                    lista_prods = [p["nombre"] for p in respuesta.data]
+                    lista_clis = [c["alias"] for c in clientes_ia]
+
+                    prompt = f"""
+                    Eres el asistente de una bodega en Perú. Lee las ventas o fiados escritos a mano en esta foto.
+                    Productos de la bodega: {lista_prods}
+                    Clientes registrados: {lista_clis}
+
+                    Devuelve SOLO un JSON válido (sin texto extra ni comillas invertidas) con una lista de objetos:
+                    [
+                      {{
+                        "producto": "nombre más parecido de la lista de productos",
+                        "total": 5.00,
+                        "tipo_venta": "Contado" o "Fiado",
+                        "cliente": "nombre más parecido de la lista de clientes o Ninguno",
+                        "metodo_pago": "Efectivo", "Yape", "Plin" o "Pendiente"
+                      }}
+                    ]
+                    Si es Fiado, metodo_pago debe ser "Pendiente". Si no dice cliente, pon "Ninguno".
+                    """
+
+                    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+                    res = client.models.generate_content(model="gemini-2.5-flash", contents=[prompt, img])
+                    texto = res.text.strip().replace("```json", "").replace("```", "").strip()
+                    st.session_state["ventas_ia"] = json.loads(texto)
+                except Exception as e:
+                    st.error(f"Error al leer la foto: {e}")
+
+    if "ventas_ia" in st.session_state and st.session_state["ventas_ia"]:
+        st.write("### ✏️ Revisa y corrige si hace falta:")
+        df_edit = st.data_editor(pd.DataFrame(st.session_state["ventas_ia"]), use_container_width=True, num_rows="dynamic")
+
+        if st.button("✅ Confirmar y Guardar en la Bodega", type="primary", use_container_width=True):
+            prods_map = {p["nombre"].lower(): p for p in respuesta.data}
+            clis_data = supabase.table("clientes").select("id, alias").execute().data
+            clis_map = {c["alias"].lower(): c["id"] for c in clis_data}
+            guardadas = 0
+
+            for _, fila in df_edit.iterrows():
+                prod_nom = str(fila.get("producto", "")).strip().lower()
+                prod = prods_map.get(prod_nom)
+                if not prod:
+                    st.warning(f"⚠️ No encontré el producto '{fila.get('producto')}' en tu inventario. Se omitió.")
+                    continue
+
+                total = float(fila.get("total", 0))
+                tipo_v = str(fila.get("tipo_venta", "Contado")).strip()
+                cli_nom = str(fila.get("cliente", "Ninguno")).strip().lower()
+                cli_id = clis_map.get(cli_nom)
+                metodo = "Pendiente" if tipo_v == "Fiado" else str(fila.get("metodo_pago", "Efectivo")).strip()
+
+                res_v = supabase.table("ventas").insert({
+                    "cliente_id": cli_id,
+                    "tipo_venta": tipo_v,
+                    "metodo_pago": metodo,
+                    "pagado": (tipo_v == "Contado"),
+                    "total": total
+                }).execute()
+
+                precio_u = float(prod["precio_venta"])
+                cant_final = round(total / precio_u, 3) if precio_u > 0 else 1
+                supabase.table("detalle_ventas").insert({
+                    "venta_id": res_v.data[0]["id"],
+                    "producto_id": prod["id"],
+                    "cantidad": cant_final,
+                    "precio_unitario": precio_u,
+                    "subtotal": total
+                }).execute()
+                guardadas += 1
+
+            st.success(f"🎉 ¡Se guardaron {guardadas} ventas automáticamente!")
+            del st.session_state["ventas_ia"]
+            
