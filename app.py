@@ -111,9 +111,23 @@ if st.session_state.pagina == "cuentas":
         st.dataframe(df_ing, use_container_width=True, hide_index=True)
     else:
         st.info("Aún no hay ingresos al contado registrados.")
-NOMBRE_BODEGA = st.secrets.get("NOMBRE_BODEGA", "Bodega Marda")
+try:
+    cfg_res = supabase.table("configuracion").select("valor").eq("clave", "nombre_bodega").execute().data
+    NOMBRE_BODEGA = cfg_res[0]["valor"] if cfg_res else st.secrets.get("NOMBRE_BODEGA", "Bodega Marda")
+except Exception:
+    NOMBRE_BODEGA = st.secrets.get("NOMBRE_BODEGA", "Bodega Marda")
+
 if st.session_state.pagina == "inicio":
-    st.title(f"🛒 {NOMBRE_BODEGA}")
+    col_tit, col_cfg = st.columns([5, 1])
+    with col_tit:
+        st.title(f"🛒 {NOMBRE_BODEGA}")
+    with col_cfg:
+        with st.popover("⚙️"):
+            nuevo_nom = st.text_input("Nombre de la tienda:", value=NOMBRE_BODEGA)
+            if st.button("Guardar nombre", use_container_width=True):
+                if nuevo_nom.strip():
+                    supabase.table("configuracion").upsert({"clave": "nombre_bodega", "valor": nuevo_nom.strip()}).execute()
+                    st.rerun()
     st.write("Toca una opción para empezar:")
 
     c1, c2 = st.columns(2)
@@ -164,9 +178,14 @@ if st.session_state.pagina == "inv":
     with st.expander("✏️ Editar Precio o Stock"):
         prod_edit = st.selectbox("Elige el producto a editar:", list(opciones_productos.keys()), key="sel_edit")
         p_actual = opciones_productos[prod_edit]
+        tipo_stock_edit = st.radio("¿Cómo se cuenta?", ["📦 Unidades", "⚖️ Kilos / A granel"], horizontal=True, key="rad_edit")
         with st.form("form_edit_prod"):
             edit_precio = st.number_input("Nuevo precio (S/):", min_value=0.10, value=float(p_actual["precio_venta"]), step=0.10)
-            edit_stock = st.number_input("Nuevo stock:", min_value=0.0, value=float(p_actual.get(col_stock, 0)), step=1.0)
+            stock_val = float(p_actual.get(col_stock, 0))
+            if "Unidades" in tipo_stock_edit:
+                edit_stock = st.number_input("Nuevo stock (unidades):", min_value=0, value=int(round(stock_val)), step=1)
+            else:
+                edit_stock = st.number_input("Nuevo stock (kilos):", min_value=0.0, value=stock_val, step=0.5)
             btn_edit = st.form_submit_button("Actualizar Producto")
         if btn_edit:
             supabase.table("productos").update({
