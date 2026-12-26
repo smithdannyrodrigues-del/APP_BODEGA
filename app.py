@@ -122,7 +122,50 @@ opciones_productos = {f"{p['nombre']} (S/ {p['precio_venta']})": p for p in resp
 if st.session_state.pagina == "inv":
     st.subheader("Lista de Productos")
     st.dataframe(df_productos)
+    col_stock = "stock_actual" if "stock_actual" in df_productos.columns else "stock"
 
+    with st.expander("➕ Agregar Producto Nuevo"):
+        with st.form("form_nuevo_prod", clear_on_submit=True):
+            nuevo_nombre = st.text_input("Nombre del producto (ej. Arroz 1kg):")
+            nuevo_precio = st.number_input("Precio de venta (S/):", min_value=0.10, value=1.00, step=0.10)
+            nuevo_stock = st.number_input("Stock inicial:", min_value=0.0, value=10.0, step=1.0)
+            btn_crear = st.form_submit_button("Guardar Producto")
+        if btn_crear:
+            if nuevo_nombre.strip():
+                supabase.table("productos").insert({
+                    "nombre": nuevo_nombre.strip(),
+                    "precio_venta": nuevo_precio,
+                    col_stock: nuevo_stock
+                }).execute()
+                st.success(f"✅ '{nuevo_nombre.strip()}' agregado.")
+                st.rerun()
+            else:
+                st.warning("⚠️ Escribe el nombre del producto.")
+
+    with st.expander("✏️ Editar Precio o Stock"):
+        prod_edit = st.selectbox("Elige el producto a editar:", list(opciones_productos.keys()), key="sel_edit")
+        p_actual = opciones_productos[prod_edit]
+        with st.form("form_edit_prod"):
+            edit_precio = st.number_input("Nuevo precio (S/):", min_value=0.10, value=float(p_actual["precio_venta"]), step=0.10)
+            edit_stock = st.number_input("Nuevo stock:", min_value=0.0, value=float(p_actual.get(col_stock, 0)), step=1.0)
+            btn_edit = st.form_submit_button("Actualizar Producto")
+        if btn_edit:
+            supabase.table("productos").update({
+                "precio_venta": edit_precio,
+                col_stock: edit_stock
+            }).eq("id", p_actual["id"]).execute()
+            st.success("✅ Producto actualizado.")
+            st.rerun()
+
+    with st.expander("🗑️ Quitar Producto"):
+        prod_del = st.selectbox("Elige el producto a quitar:", list(opciones_productos.keys()), key="sel_del")
+        if st.button("Eliminar definitivamente", type="primary"):
+            try:
+                supabase.table("productos").delete().eq("id", opciones_productos[prod_del]["id"]).execute()
+                st.success("🗑️ Producto eliminado.")
+                st.rerun()
+            except Exception:
+                st.error("⚠️ No se puede borrar porque este producto ya tiene ventas registradas en el historial.")
 st.divider()
 if st.session_state.pagina == "vender":
     st.subheader("➕ Registrar Venta por Producto")
