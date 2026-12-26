@@ -114,7 +114,8 @@ if st.session_state.pagina == "cuentas":
 try:
     cfg_res = supabase.table("configuracion").select("valor").eq("clave", "nombre_bodega").execute().data
     NOMBRE_BODEGA = cfg_res[0]["valor"] if cfg_res else st.secrets.get("NOMBRE_BODEGA", "Bodega Marda")
-except Exception:
+except Exception as e:
+    st.warning(f"No se pudo leer configuración: {e}")
     NOMBRE_BODEGA = st.secrets.get("NOMBRE_BODEGA", "Bodega Marda")
 
 if st.session_state.pagina == "inicio":
@@ -127,10 +128,14 @@ if st.session_state.pagina == "inicio":
             if st.button("Guardar nombre", use_container_width=True):
                 if nuevo_nom.strip():
                     try:
-                        supabase.table("configuracion").update({"valor": nuevo_nom.strip()}).eq("clave", "nombre_bodega").execute()
+                        res = supabase.table("configuracion").update({"valor": nuevo_nom.strip()}).eq("clave", "nombre_bodega").execute()
+                        if not res.data:
+                            supabase.table("configuracion").insert({"clave": "nombre_bodega", "valor": nuevo_nom.strip()}).execute()
                         st.rerun()
                     except Exception as e:
-                        st.error(f"Detalle del error: {e}")
+                        st.session_state["err_cfg"] = str(e)
+    if "err_cfg" in st.session_state:
+        st.error(f"Error al guardar: {st.session_state.pop('err_cfg')}")
     st.write("Toca una opción para empezar:")
 
     c1, c2 = st.columns(2)
