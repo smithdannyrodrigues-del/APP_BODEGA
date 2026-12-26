@@ -140,23 +140,26 @@ if st.session_state.pagina == "inv":
     st.dataframe(df_productos)
     col_stock = "stock_actual" if "stock_actual" in df_productos.columns else "stock"
 
-    with st.expander("➕ Agregar Producto Nuevo"):
-        with st.form("form_nuevo_prod", clear_on_submit=True):
-            nuevo_nombre = st.text_input("Nombre del producto (ej. Arroz 1kg):")
-            nuevo_precio = st.number_input("Precio de venta (S/):", min_value=0.10, value=1.00, step=0.10)
-            nuevo_stock = st.number_input("Stock inicial:", min_value=0.0, value=10.0, step=1.0)
-            btn_crear = st.form_submit_button("Guardar Producto")
-        if btn_crear:
-            if nuevo_nombre.strip():
-                supabase.table("productos").insert({
-                    "nombre": nuevo_nombre.strip(),
-                    "precio_venta": nuevo_precio,
-                    col_stock: nuevo_stock
-                }).execute()
-                st.success(f"✅ '{nuevo_nombre.strip()}' agregado.")
-                st.rerun()
-            else:
-                st.warning("⚠️ Escribe el nombre del producto.")
+    tipo_stock_nuevo: str = st.radio("¿Cómo se cuenta este producto?", ["📦 Unidades (1, 2, 3...)", "⚖️ Kilos / A granel (kg)"], horizontal=True, key="rad_nuevo")
+    with st.form("form_nuevo_prod", clear_on_submit=True):
+        nuevo_nombre = st.text_input("Nombre del producto (ej. Arroz 1kg):")
+        nuevo_precio = st.number_input("Precio de venta (S/):", min_value=0.10, value=1.00, step=0.10)
+        if "Unidades" in tipo_stock_nuevo:
+            nuevo_stock = st.number_input("Stock inicial (unidades):", min_value=0, value=10, step=1)
+        else:
+            nuevo_stock = st.number_input("Stock inicial (kilos):", min_value=0.0, value=10.0, step=0.5)
+        btn_crear = st.form_submit_button("Guardar Producto")
+    if btn_crear:
+        if nuevo_nombre.strip():
+            supabase.table("productos").insert({
+                "nombre": nuevo_nombre.strip(),
+                "precio_venta": nuevo_precio,
+                col_stock: nuevo_stock
+            }).execute()
+            st.success(f"✅ '{nuevo_nombre.strip()}' agregado.")
+            st.rerun()
+        else:
+            st.warning("⚠️ Escribe el nombre del producto.")
 
     with st.expander("✏️ Editar Precio o Stock"):
         prod_edit = st.selectbox("Elige el producto a editar:", list(opciones_productos.keys()), key="sel_edit")
