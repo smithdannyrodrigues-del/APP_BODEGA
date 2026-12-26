@@ -116,6 +116,21 @@ if st.session_state.pagina == "inicio":
 else:
     st.button("⬅️ Volver al inicio", key="btn_volver", use_container_width=True, on_click=ir_a, args=("inicio",))
     st.divider()
+    st.subheader("🧾 Últimos ingresos (Contado)")
+    ing_res = supabase.table("ventas").select("fecha, total, metodo_pago, clientes(alias)").eq("tipo_venta", "Contado").order("fecha", desc=True).limit(30).execute().data
+    if ing_res:
+        df_ing = pd.DataFrame([{
+            "Fecha": x["fecha"][:10],
+            "Quién pagó": x["clientes"]["alias"] if x.get("clientes") else "Cliente de paso",
+            "Método": x["metodo_pago"],
+            "Monto": f"S/ {x['total']:.2f}"
+        } for x in ing_res])
+        st.dataframe(df_ing, use_container_width=True, hide_index=True)
+    else:
+        st.info("Aún no hay ingresos al contado registrados.")
+
+
+
 respuesta = supabase.table("productos").select("*").execute()
 df_productos = pd.DataFrame(respuesta.data)
 opciones_productos = {f"{p['nombre']} (S/ {p['precio_venta']})": p for p in respuesta.data}
